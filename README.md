@@ -1,42 +1,44 @@
-# sm64ex (macOS nativo ARM64)
+# sm64ex (macOS native ARM64)
 
-Build nativo de Super Mario 64 para macOS Apple Silicon con todas las dependencias aisladas dentro de `.local-tools/`.
+> **Note:** This repository is a very dirty fork of an existing project (`sm64ex`), published solely for visibility.
 
-## Requisitos dentro de la carpeta
-- `baserom.us.z64` en la raíz del proyecto (para extraer assets).
-- `.local-tools/` con GNU Make, `pkgconf`, SDL2 y GLEW compilados localmente.
+Native Super Mario 64 build for Apple Silicon macOS with all dependencies isolated inside `.local-tools/`.
 
-## Compilar
+## Local Requirements
+- `baserom.us.z64` in the project root (to extract assets).
+- `.local-tools/` with locally compiled GNU Make, `pkgconf`, SDL2, and GLEW.
+
+## Build
 ```zsh
 ./build.sh
 ```
-Limpiar compilación:
+Clean build:
 ```zsh
 ./build.sh clean
 ```
 
-## Ejecutar
+## Run
 ```zsh
 ./run.sh
 ```
-Por defecto usa `--savepath '!'`, así que la configuración y partidas (`sm64config.txt` y `sm64_save_file.bin`) se guardan dentro de `build/us_pc/` sin escribir fuera del proyecto.
+By default, it uses `--savepath '!'`, so configuration and save files (`sm64config.txt` and `sm64_save_file.bin`) are stored inside `build/us_pc/` without writing outside the project.
 
-Opciones útiles:
+Useful options:
 ```zsh
 ./run.sh --skip-intro
 ./run.sh --fullscreen
 ```
 
-## Depurar
-1. Compila con símbolos de depuración (`DEBUG=1`):
+## Debug
+1. Build with debug symbols (`DEBUG=1`):
 ```zsh
 ./build.sh clean && ./build.sh debug
 ```
-2. Inicia el binario bajo `lldb`:
+2. Launch the binary under `lldb`:
 ```zsh
 ./run.sh debug
 ```
-Dentro de `lldb`, usa `run` para iniciar, `bt` para ver el backtrace si se detiene, y `quit` para salir.
+Inside `lldb`, use `run` to start, `bt` to print the backtrace if it stops, and `quit` to exit.
 
 ---
-_El README original quedó deprecado intencionalmente en [README.deprecated.md](README.deprecated.md)._
+_The original README was intentionally deprecated in [README.deprecated.md](README.deprecated.md)._
