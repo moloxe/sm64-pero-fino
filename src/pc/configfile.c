@@ -56,12 +56,13 @@ unsigned int configSfxVolume = MAX_VOLUME;
 unsigned int configEnvVolume = MAX_VOLUME;
 
 // Keyboard mappings (VK_ values, by default keyboard/gamepad/mouse)
-unsigned int configKeyA[MAX_BINDS]          = { 0x0026,   0x1000,     0x1103     };
-unsigned int configKeyB[MAX_BINDS]          = { 0x0033,   0x1002,     0x1101     };
-unsigned int configKeyStart[MAX_BINDS]      = { 0x0039,   0x1006,     VK_INVALID };
-unsigned int configKeyL[MAX_BINDS]          = { 0x002A,   0x1009,     0x1104     };
-unsigned int configKeyR[MAX_BINDS]          = { 0x0036,   0x100A,     0x101B     };
-unsigned int configKeyZ[MAX_BINDS]          = { 0x0025,   0x1007,     0x101A     };
+unsigned int configButtonProfile            = BUTTON_PROFILE_MODERN;
+unsigned int configKeyA[MAX_BINDS]          = { 0x0039,   0x1000,     VK_INVALID };
+unsigned int configKeyB[MAX_BINDS]          = { 0x1101,   0x1002,     VK_INVALID };
+unsigned int configKeyStart[MAX_BINDS]      = { 0x001C,   0x1006,     0x011C     };
+unsigned int configKeyL[MAX_BINDS]          = { 0x0010,   0x1009,     0x1104     };
+unsigned int configKeyR[MAX_BINDS]          = { 0x0012,   0x100A,     0x101B     };
+unsigned int configKeyZ[MAX_BINDS]          = { 0x002A,   0x0036,     0x101A     };
 unsigned int configKeyCUp[MAX_BINDS]        = { 0x0148,   VK_INVALID, VK_INVALID };
 unsigned int configKeyCDown[MAX_BINDS]      = { 0x0150,   VK_INVALID, VK_INVALID };
 unsigned int configKeyCLeft[MAX_BINDS]      = { 0x014B,   VK_INVALID, VK_INVALID };
@@ -70,6 +71,56 @@ unsigned int configKeyStickUp[MAX_BINDS]    = { 0x0011,   VK_INVALID, VK_INVALID
 unsigned int configKeyStickDown[MAX_BINDS]  = { 0x001F,   VK_INVALID, VK_INVALID };
 unsigned int configKeyStickLeft[MAX_BINDS]  = { 0x001E,   VK_INVALID, VK_INVALID };
 unsigned int configKeyStickRight[MAX_BINDS] = { 0x0020,   VK_INVALID, VK_INVALID };
+
+struct ButtonProfileBind {
+    unsigned int *target;
+    unsigned int binds[BUTTON_PROFILE_CUSTOM][MAX_BINDS];
+};
+
+static const struct ButtonProfileBind sButtonProfileBinds[] = {
+    //                                          Modern (Default)                         Classic
+    { configKeyA,          { { 0x0039, 0x1000, VK_INVALID }, { 0x0026, 0x1000, 0x1103     } } },
+    { configKeyB,          { { 0x1101, 0x1002, VK_INVALID }, { 0x0033, 0x1002, 0x1101     } } },
+    { configKeyStart,      { { 0x001C, 0x1006, 0x011C     }, { 0x0039, 0x1006, VK_INVALID } } },
+    { configKeyL,          { { 0x0010, 0x1009, 0x1104     }, { 0x002A, 0x1009, 0x1104     } } },
+    { configKeyR,          { { 0x0012, 0x100A, 0x101B     }, { 0x0036, 0x100A, 0x101B     } } },
+    { configKeyZ,          { { 0x002A, 0x0036, 0x101A     }, { 0x0025, 0x1007, 0x101A     } } },
+    { configKeyCUp,        { { 0x0148, VK_INVALID, VK_INVALID }, { 0x0148, VK_INVALID, VK_INVALID } } },
+    { configKeyCDown,      { { 0x0150, VK_INVALID, VK_INVALID }, { 0x0150, VK_INVALID, VK_INVALID } } },
+    { configKeyCLeft,      { { 0x014B, VK_INVALID, VK_INVALID }, { 0x014B, VK_INVALID, VK_INVALID } } },
+    { configKeyCRight,     { { 0x014D, VK_INVALID, VK_INVALID }, { 0x014D, VK_INVALID, VK_INVALID } } },
+    { configKeyStickUp,    { { 0x0011, VK_INVALID, VK_INVALID }, { 0x0011, VK_INVALID, VK_INVALID } } },
+    { configKeyStickDown,  { { 0x001F, VK_INVALID, VK_INVALID }, { 0x001F, VK_INVALID, VK_INVALID } } },
+    { configKeyStickLeft,  { { 0x001E, VK_INVALID, VK_INVALID }, { 0x001E, VK_INVALID, VK_INVALID } } },
+    { configKeyStickRight, { { 0x0020, VK_INVALID, VK_INVALID }, { 0x0020, VK_INVALID, VK_INVALID } } },
+};
+
+void configfile_apply_button_profile(unsigned int profile) {
+    if (profile >= BUTTON_PROFILE_CUSTOM) {
+        return;
+    }
+    for (unsigned int i = 0; i < ARRAY_LEN(sButtonProfileBinds); i++) {
+        memcpy(sButtonProfileBinds[i].target, sButtonProfileBinds[i].binds[profile],
+               sizeof(sButtonProfileBinds[i].binds[profile]));
+    }
+}
+
+static unsigned int configfile_detect_button_profile(void) {
+    for (unsigned int p = 0; p < BUTTON_PROFILE_CUSTOM; p++) {
+        bool match = true;
+        for (unsigned int i = 0; i < ARRAY_LEN(sButtonProfileBinds); i++) {
+            if (memcmp(sButtonProfileBinds[i].target, sButtonProfileBinds[i].binds[p],
+                       sizeof(sButtonProfileBinds[i].binds[p])) != 0) {
+                match = false;
+                break;
+            }
+        }
+        if (match) {
+            return p;
+        }
+    }
+    return BUTTON_PROFILE_CUSTOM;
+}
 unsigned int configStickDeadzone = 16; // 16*DEADZONE_STEP=4960 (the original default deadzone)
 unsigned int configRumbleStrength = 50;
 #ifdef EXTERNAL_DATA
@@ -106,6 +157,7 @@ static const struct ConfigOption options[] = {
     {.name = "music_volume",         .type = CONFIG_TYPE_UINT, .uintValue = &configMusicVolume},
     {.name = "sfx_volume",           .type = CONFIG_TYPE_UINT, .uintValue = &configSfxVolume},
     {.name = "env_volume",           .type = CONFIG_TYPE_UINT, .uintValue = &configEnvVolume},
+    {.name = "button_profile",       .type = CONFIG_TYPE_UINT, .uintValue = &configButtonProfile},
     {.name = "key_a",                .type = CONFIG_TYPE_BIND, .uintValue = configKeyA},
     {.name = "key_b",                .type = CONFIG_TYPE_BIND, .uintValue = configKeyB},
     {.name = "key_start",            .type = CONFIG_TYPE_BIND, .uintValue = configKeyStart},
@@ -227,6 +279,7 @@ const char *configfile_name(void) {
 void configfile_load(const char *filename) {
     fs_file_t *file;
     char *line;
+    bool sawProfile = false;
 
     printf("Loading configuration from '%s'\n", filename);
 
@@ -247,8 +300,10 @@ void configfile_load(const char *filename) {
         while (isspace(*p))
             p++;
 
-        if (!*p || *p == '#') // comment or empty line
+        if (!*p || *p == '#') { // comment or empty line
+            free(line);
             continue;
+        }
 
         numTokens = tokenize_string(p, sizeof(tokens) / sizeof(tokens[0]), tokens);
         if (numTokens != 0) {
@@ -264,6 +319,8 @@ void configfile_load(const char *filename) {
                 if (option == NULL)
                     printf("unknown option '%s'\n", tokens[0]);
                 else {
+                    if (strcmp(option->name, "button_profile") == 0)
+                        sawProfile = true;
                     switch (option->type) {
                         case CONFIG_TYPE_BOOL:
                             if (strcmp(tokens[1], "true") == 0)
@@ -292,6 +349,12 @@ void configfile_load(const char *filename) {
                 puts("error: expected value");
         }
         free(line);
+    }
+
+    if (!sawProfile) {
+        configButtonProfile = configfile_detect_button_profile();
+    } else if (configButtonProfile >= BUTTON_PROFILE_COUNT) {
+        configButtonProfile = BUTTON_PROFILE_CUSTOM;
     }
 
     fs_close(file);

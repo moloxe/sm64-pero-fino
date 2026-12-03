@@ -8,6 +8,13 @@
 #define MAX_BINDS  3
 #define MAX_VOLUME 127
 
+enum ButtonProfile {
+    BUTTON_PROFILE_MODERN = 0,
+    BUTTON_PROFILE_CLASSIC,
+    BUTTON_PROFILE_CUSTOM,
+    BUTTON_PROFILE_COUNT,
+};
+
 typedef struct {
     unsigned int x, y, w, h;
     bool vsync;
@@ -23,6 +30,7 @@ extern unsigned int configMasterVolume;
 extern unsigned int configMusicVolume;
 extern unsigned int configSfxVolume;
 extern unsigned int configEnvVolume;
+extern unsigned int configButtonProfile;
 extern unsigned int configKeyA[];
 extern unsigned int configKeyB[];
 extern unsigned int configKeyStart[];
@@ -63,5 +71,6 @@ extern bool         configDiscordRPC;
 void configfile_load(const char *filename);
 void configfile_save(const char *filename);
 const char *configfile_name(void);
+void configfile_apply_button_profile(unsigned int profile);
 
 #endif

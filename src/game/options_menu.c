@@ -128,6 +128,19 @@ static const u8 bindStr[][32] = {
     { TEXT_OPT_RUMBLE },
 };
 
+static const u8 profileStr[][32] = {
+    { TEXT_OPT_PROFILE },
+    { TEXT_OPT_PROF_MOD },
+    { TEXT_OPT_PROF_CLS },
+    { TEXT_OPT_PROF_CST },
+};
+
+static const u8 *profileChoices[] = {
+    profileStr[1],
+    profileStr[2],
+    profileStr[3],
+};
+
 static const u8 *filterChoices[] = {
     optsVideoStr[2],
     optsVideoStr[3],
@@ -236,6 +249,7 @@ static struct Option optsCamera[] = {
 #endif
 
 static struct Option optsControls[] = {
+    DEF_OPT_CHOICE( profileStr[0], &configButtonProfile, profileChoices ),
     DEF_OPT_BIND( bindStr[ 2], configKeyA ),
     DEF_OPT_BIND( bindStr[ 3], configKeyB ),
     DEF_OPT_BIND( bindStr[ 4], configKeyStart ),
@@ -408,7 +422,16 @@ static void optmenu_opt_change(struct Option *opt, s32 val) {
             break;
 
         case OPT_CHOICE:
-            *opt->uval = wrap_add(*opt->uval, val, 0, opt->numChoices - 1);
+            if (opt->uval == &configButtonProfile) {
+                if (val != 0) {
+                    *opt->uval = (*opt->uval == BUTTON_PROFILE_MODERN)
+                                     ? BUTTON_PROFILE_CLASSIC
+                                     : BUTTON_PROFILE_MODERN;
+                    configfile_apply_button_profile(*opt->uval);
+                }
+            } else {
+                *opt->uval = wrap_add(*opt->uval, val, 0, opt->numChoices - 1);
+            }
             break;
 
         case OPT_SCROLL:
@@ -429,6 +452,7 @@ static void optmenu_opt_change(struct Option *opt, s32 val) {
             if (val == 0xFF) {
                 // clear the bind
                 opt->uval[optmenu_bind_idx] = VK_INVALID;
+                configButtonProfile = BUTTON_PROFILE_CUSTOM;
             } else if (val == 0) {
                 opt->uval[optmenu_bind_idx] = VK_INVALID;
                 optmenu_binding = 1;
@@ -531,6 +555,7 @@ void optmenu_check_buttons(void) {
             play_sound(SOUND_MENU_CHANGE_SELECT, gDefaultSoundArgs);
             #endif
             currentMenu->opts[currentMenu->select].uval[optmenu_bind_idx] = key;
+            configButtonProfile = BUTTON_PROFILE_CUSTOM;
             optmenu_binding = 0;
             optmenu_option_timer = 12;
         }

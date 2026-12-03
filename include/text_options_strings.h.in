@@ -75,6 +75,10 @@
 #define TEXT_BIND_RIGHT    _("STICK RIGHT")
 #define TEXT_OPT_DEADZONE  _("STICK DEADZONE")
 #define TEXT_OPT_RUMBLE    _("RUMBLE STRENGTH")
+#define TEXT_OPT_PROFILE   _("BUTTON PROFILE")
+#define TEXT_OPT_PROF_MOD  _("MODERN")
+#define TEXT_OPT_PROF_CLS  _("CLASSIC")
+#define TEXT_OPT_PROF_CST  _("CUSTOM")
 
 #define TEXT_OPT_CHEAT1    _("ENABLE CHEATS")
 #define TEXT_OPT_CHEAT2    _("MOONJUMP (PRESS L)")
@@ -139,6 +143,10 @@
 #define TEXT_BIND_RIGHT    _("Stick Right")
 #define TEXT_OPT_DEADZONE  _("Stick Deadzone")
 #define TEXT_OPT_RUMBLE    _("Rumble Strength")
+#define TEXT_OPT_PROFILE   _("Button Profile")
+#define TEXT_OPT_PROF_MOD  _("Modern")
+#define TEXT_OPT_PROF_CLS  _("Classic")
+#define TEXT_OPT_PROF_CST  _("Custom")
 
 #define TEXT_OPT_CHEAT1    _("Enable cheats")
 #define TEXT_OPT_CHEAT2    _("Moonjump (Press L)")
