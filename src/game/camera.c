@@ -29,6 +29,7 @@
 #include "engine/graph_node.h"
 #include "level_table.h"
 #include "pc/configfile.h"
+#include "pc/controller/controller_mouse.h"
 
 #define CBUTTON_MASK (U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS)
 
@@ -2909,6 +2910,83 @@ void set_camera_mode(struct Camera *c, s16 mode, s16 frames) {
 #endif
 }
 
+#define MOUSE_CAM_SENS 16 // angle units per mouse pixel
+#define MOUSE_CLAMP(v, lim) ((v) > (lim) ? (lim) : ((v) < -(lim) ? -(lim) : (v)))
+
+// Mouse look: an orbit offset applied on top of the vanilla camera
+static s16 sMouseYaw;
+static s16 sMousePitch;
+
+static void mouse_cam_rotate(Vec3f pos, Vec3f focus, s16 yaw, s16 pitch) {
+    f32 dist;
+    s16 p, y;
+    vec3f_get_dist_and_angle(focus, pos, &dist, &p, &y);
+    p = MOUSE_CLAMP(p + pitch, 0x3800);
+    vec3f_set_dist_and_angle(focus, pos, dist, p, y + yaw);
+}
+
+/**
+ * Before the camera modes: accumulates mouse movement, or hands the offset back to the
+ * vanilla camera (nearest position it supports) when C buttons are used or mouse look
+ * isn't allowed.
+ */
+static void mouse_cam_update(struct Camera *c) {
+    if (gCameraMovementFlags & CAM_MOVE_PAUSE_SCREEN) {
+        return;
+    }
+    if (c->cutscene == 0 && gCurrDemoInput == NULL && !(gPlayer1Controller->buttonPressed & CBUTTON_MASK)
+        && c->mode != CAMERA_MODE_C_UP && c->mode != CAMERA_MODE_INSIDE_CANNON
+        && c->mode != CAMERA_MODE_FIXED
+#ifdef BETTERCAMERA
+        && c->mode != CAMERA_MODE_NEWCAM
+#endif
+        ) {
+        sMouseYaw -= mouse_x * MOUSE_CAM_SENS;
+        sMousePitch = MOUSE_CLAMP(sMousePitch + mouse_y * MOUSE_CAM_SENS, 0x3000);
+        return;
+    }
+    if (sMouseYaw == 0 && sMousePitch == 0) {
+        return;
+    }
+    // Lakitu flies smoothly from what is on screen to the vanilla position
+    mouse_cam_rotate(gLakituState.curPos, gLakituState.curFocus, sMouseYaw, sMousePitch);
+    if (c->cutscene == 0) {
+        if (!(sSelectionFlags & CAM_MODE_MARIO_ACTIVE)
+            && (c->mode == CAMERA_MODE_RADIAL || c->mode == CAMERA_MODE_OUTWARD_RADIAL)) {
+            sModeOffsetYaw = MOUSE_CLAMP((s32) sModeOffsetYaw + sMouseYaw, 0x5554);
+        } else if (!(sSelectionFlags & CAM_MODE_MARIO_ACTIVE) && c->mode == CAMERA_MODE_8_DIRECTIONS) {
+            s8DirModeYawOffset = (s16) (s8DirModeYawOffset + sMouseYaw + DEGREES(22.5)) & 0xE000;
+        } else {
+            mouse_cam_rotate(c->pos, c->focus, sMouseYaw, 0);
+        }
+    }
+    sMouseYaw = 0;
+    sMousePitch = 0;
+}
+
+/**
+ * After update_lakitu: orbits the rendered camera by the mouse offset, keeps it out of walls,
+ * and makes Mario's controls follow what is on screen.
+ */
+static void mouse_cam_apply(struct Camera *c) {
+    struct Surface *surf;
+    Vec3f dir, hit;
+
+    if ((sMouseYaw == 0 && sMousePitch == 0) || (gCameraMovementFlags & CAM_MOVE_PAUSE_SCREEN)) {
+        return;
+    }
+    mouse_cam_rotate(gLakituState.pos, gLakituState.focus, sMouseYaw, sMousePitch);
+    vec3f_dif(dir, gLakituState.pos, gLakituState.focus);
+    find_surface_on_ray(gLakituState.focus, dir, &surf, hit);
+    if (surf != NULL) {
+        hit[0] += surf->normal.x * 5.f;
+        hit[1] += surf->normal.y * 5.f;
+        hit[2] += surf->normal.z * 5.f;
+        vec3f_copy(gLakituState.pos, hit);
+    }
+    c->yaw += sMouseYaw; // restored from gLakituState.yaw next frame
+}
+
 /**
  * Updates Lakitu's position/focus and applies camera shakes.
  */
@@ -3088,6 +3166,8 @@ void update_camera(struct Camera *c) {
     }
 #endif
 
+    mouse_cam_update(c);
+
     if (c->cutscene != 0) {
         sYawSpeed = 0;
         play_cutscene(c);
@@ -3239,6 +3319,7 @@ void update_camera(struct Camera *c) {
     }
 
     update_lakitu(c);
+    mouse_cam_apply(c);
 
     gLakituState.lastFrameAction = sMarioCamState->action;
 }

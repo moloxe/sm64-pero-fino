@@ -152,12 +152,7 @@ static void controller_sdl_read(OSContPad *pad) {
         return;
     }
 
-#ifdef BETTERCAMERA
-    if (newcam_mouse == 1 && sCurrPlayMode != 2)
-        SDL_SetRelativeMouseMode(SDL_TRUE);
-    else
-        SDL_SetRelativeMouseMode(SDL_FALSE);
-#endif
+    SDL_SetRelativeMouseMode(sCurrPlayMode != 2 ? SDL_TRUE : SDL_FALSE);
 
     u32 mouse = SDL_GetRelativeMouseState(&mouse_x, &mouse_y);
 
