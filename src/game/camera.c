@@ -889,7 +889,7 @@ s16 find_in_bounds_yaw_wdw_bob_thi(Vec3f pos, Vec3f origin, s16 yaw) {
             yaw = clamp_positions_and_find_yaw(pos, origin, 8000.f, -8000.f, 7050.f, -8000.f);
             break;
         case AREA_THI_HUGE:
-            yaw = clamp_positions_and_find_yaw(pos, origin, 8192.f, -8192.f, 8192.f, -8192.f);
+            yaw = clamp_positions_and_find_yaw(pos, origin, (f32) LEVEL_BOUNDARY_MAX, -(f32) LEVEL_BOUNDARY_MAX, (f32) LEVEL_BOUNDARY_MAX, -(f32) LEVEL_BOUNDARY_MAX);
             break;
         case AREA_THI_TINY:
             yaw = clamp_positions_and_find_yaw(pos, origin, 2458.f, -2458.f, 2458.f, -2458.f);
@@ -1888,7 +1888,7 @@ s32 update_behind_mario_camera(struct Camera *c, Vec3f focus, Vec3f pos) {
         yaw = clamp_positions_and_find_yaw(pos, focus, 4508.f, -3739.f, 4508.f, -3739.f);
     }
     if (gCurrLevelArea == AREA_THI_HUGE) {
-        yaw = clamp_positions_and_find_yaw(pos, focus, 8192.f, -8192.f, 8192.f, -8192.f);
+        yaw = clamp_positions_and_find_yaw(pos, focus, (f32) LEVEL_BOUNDARY_MAX, -(f32) LEVEL_BOUNDARY_MAX, (f32) LEVEL_BOUNDARY_MAX, -(f32) LEVEL_BOUNDARY_MAX);
     }
     if (gCurrLevelArea == AREA_THI_TINY) {
         yaw = clamp_positions_and_find_yaw(pos, focus, 2458.f, -2458.f, 2458.f, -2458.f);
@@ -11016,8 +11016,8 @@ u8 sDanceCutsceneIndexTable[][4] = {
  * and if the result is non-zero, the camera will zoom out.
  */
 u8 sZoomOutAreaMasks[] = {
-    ZOOMOUT_AREA_MASK(0,0,0,0, 0,0,0,0), // Unused         | Unused
-    ZOOMOUT_AREA_MASK(0,0,0,0, 0,0,0,0), // Unused         | Unused
+    ZOOMOUT_AREA_MASK(0,0,0,0, 1,0,0,0), // Unused         | SANDBOX
+    ZOOMOUT_AREA_MASK(0,0,0,0, 1,0,0,0), // Unused         | SANDBOX
     ZOOMOUT_AREA_MASK(0,0,0,0, 1,0,0,0), // BBH            | CCM
     ZOOMOUT_AREA_MASK(0,0,0,0, 0,0,0,0), // CASTLE_INSIDE  | HMC
     ZOOMOUT_AREA_MASK(1,0,0,0, 1,0,0,0), // SSL            | BOB
@@ -11035,7 +11035,7 @@ u8 sZoomOutAreaMasks[] = {
     ZOOMOUT_AREA_MASK(0,0,0,0, 1,0,0,0), // Unused         | BOWSER_2
     ZOOMOUT_AREA_MASK(1,0,0,0, 0,0,0,0), // BOWSER_3       | Unused
     ZOOMOUT_AREA_MASK(1,0,0,0, 0,0,0,0), // TTM            | Unused
-    ZOOMOUT_AREA_MASK(0,0,0,0, 0,0,0,0), // Unused         | Unused
+    ZOOMOUT_AREA_MASK(0,0,0,0, 1,0,0,0), // Unused         | SANDBOX
 };
 
 STATIC_ASSERT(ARRAY_COUNT(sZoomOutAreaMasks) - 1 == LEVEL_MAX / 2, "Make sure you edit sZoomOutAreaMasks when adding / removing courses.");

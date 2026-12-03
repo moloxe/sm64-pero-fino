@@ -5,8 +5,8 @@
 
 #include "types.h"
 
-#define LEVEL_BOUNDARY_MAX 0x2000
-#define CELL_SIZE          0x400
+#define LEVEL_BOUNDARY_MAX 0x4000
+#define CELL_SIZE          0x800
 
 struct WallCollisionData
 {

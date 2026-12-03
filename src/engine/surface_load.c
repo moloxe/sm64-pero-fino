@@ -198,21 +198,20 @@ static s16 max_3(s16 a0, s16 a1, s16 a2) {
  * @param coord The coordinate to test
  */
 static s16 lower_cell_index(s16 coord) {
-    s16 index;
+    s32 index;
+    s32 shifted = (s32) coord + LEVEL_BOUNDARY_MAX;
 
-    // Move from range [-0x2000, 0x2000) to [0, 0x4000)
-    coord += 0x2000;
-    if (coord < 0) {
-        coord = 0;
+    if (shifted < 0) {
+        shifted = 0;
     }
 
     // [0, 16)
-    index = coord / 0x400;
+    index = shifted / CELL_SIZE;
 
     // Include extra cell if close to boundary
     //! Some wall checks are larger than the buffer, meaning wall checks can
     //  miss walls that are near a cell border.
-    if (coord % 0x400 < 50) {
+    if (shifted % CELL_SIZE < 50) {
         index -= 1;
     }
 
@@ -221,7 +220,7 @@ static s16 lower_cell_index(s16 coord) {
     }
 
     // Potentially > 15, but since the upper index is <= 15, not exploitable
-    return index;
+    return (s16) index;
 }
 
 /**
@@ -230,21 +229,20 @@ static s16 lower_cell_index(s16 coord) {
  * @param coord The coordinate to test
  */
 static s16 upper_cell_index(s16 coord) {
-    s16 index;
+    s32 index;
+    s32 shifted = (s32) coord + LEVEL_BOUNDARY_MAX;
 
-    // Move from range [-0x2000, 0x2000) to [0, 0x4000)
-    coord += 0x2000;
-    if (coord < 0) {
-        coord = 0;
+    if (shifted < 0) {
+        shifted = 0;
     }
 
     // [0, 16)
-    index = coord / 0x400;
+    index = shifted / CELL_SIZE;
 
     // Include extra cell if close to boundary
     //! Some wall checks are larger than the buffer, meaning wall checks can
     //  miss walls that are near a cell border.
-    if (coord % 0x400 > 0x400 - 50) {
+    if (shifted % CELL_SIZE > CELL_SIZE - 50) {
         index += 1;
     }
 
@@ -253,7 +251,7 @@ static s16 upper_cell_index(s16 coord) {
     }
 
     // Potentially < 0, but since lower index is >= 0, not exploitable
-    return index;
+    return (s16) index;
 }
 
 /**

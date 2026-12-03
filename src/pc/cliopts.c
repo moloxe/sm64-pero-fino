@@ -21,6 +21,9 @@ static void print_help(void) {
     printf("%-20s\tOverrides the default save/config path ('!' expands to executable path).\n", "--savepath SAVEPATH");
     printf("%-20s\tStarts the game in full screen mode.\n", "--fullscreen");
     printf("%-20s\tSkips the Peach and Castle intro when starting a new game.\n", "--skip-intro");
+    printf("%-20s\tStarts directly in the specified level folder (e.g. sandbox, bob).\n", "--level NAME");
+    printf("%-20s\tShortcut for --level sandbox --skip-intro --dev-respawn.\n", "--sandbox");
+    printf("%-20s\tPrevents Game Over and respawns inside the current level on death.\n", "--dev-respawn");
     printf("%-20s\tStarts the game in windowed mode.\n", "--windowed");
 }
 
@@ -69,6 +72,23 @@ void parse_cli_opts(int argc, char* argv[]) {
 
         else if (strcmp(argv[i], "--savepath") == 0 && (i + 1) < argc)
             arg_string("--savepath", argv[++i], gCLIOpts.SavePath);
+
+        else if (strcmp(argv[i], "--level") == 0 && (i + 1) < argc) {
+            const char *lvl = argv[++i];
+            if (strlen(lvl) < sizeof(gCLIOpts.StartLevel)) {
+                strcpy(gCLIOpts.StartLevel, lvl);
+                gCLIOpts.SkipIntro = 1;
+            }
+        }
+
+        else if (strcmp(argv[i], "--sandbox") == 0) {
+            strcpy(gCLIOpts.StartLevel, "sandbox");
+            gCLIOpts.SkipIntro = 1;
+            gCLIOpts.DevRespawn = 1;
+        }
+
+        else if (strcmp(argv[i], "--dev-respawn") == 0)
+            gCLIOpts.DevRespawn = 1;
 
         // Print help
         else if (strcmp(argv[i], "--help") == 0) {

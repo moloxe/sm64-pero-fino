@@ -179,6 +179,10 @@ s8 D_8032C9E0 = 0;
 u8 unused3[4];
 u8 unused4[2];
 
+static s32 dev_respawn_enabled(void) {
+    return gCLIOpts.DevRespawn != 0 || gCurrLevelNum == LEVEL_SANDBOX;
+}
+
 u16 level_control_timer(s32 timerOp) {
     switch (timerOp) {
         case TIMER_CONTROL_SHOW:
@@ -729,8 +733,12 @@ s16 level_trigger_warp(struct MarioState *m, s32 warpOp) {
                 break;
 
             case WARP_OP_DEATH:
-                if (m->numLives == 0) {
-                    sDelayedWarpOp = WARP_OP_GAME_OVER;
+                if (m->numLives <= 0) {
+                    if (dev_respawn_enabled()) {
+                        m->numLives = 4;
+                    } else {
+                        sDelayedWarpOp = WARP_OP_GAME_OVER;
+                    }
                 }
                 sDelayedWarpTimer = 48;
                 sSourceWarpNodeId = WARP_NODE_DEATH;
@@ -741,8 +749,12 @@ s16 level_trigger_warp(struct MarioState *m, s32 warpOp) {
             case WARP_OP_WARP_FLOOR:
                 sSourceWarpNodeId = WARP_NODE_WARP_FLOOR;
                 if (area_get_warp_node(sSourceWarpNodeId) == NULL) {
-                    if (m->numLives == 0) {
-                        sDelayedWarpOp = WARP_OP_GAME_OVER;
+                    if (m->numLives <= 0) {
+                        if (dev_respawn_enabled()) {
+                            m->numLives = 4;
+                        } else {
+                            sDelayedWarpOp = WARP_OP_GAME_OVER;
+                        }
                     } else {
                         sSourceWarpNodeId = WARP_NODE_DEATH;
                     }
@@ -873,6 +885,12 @@ void initiate_delayed_warp(void) {
 
                     initiate_warp(warpNode->node.destLevel & 0x7F, warpNode->node.destArea,
                                   warpNode->node.destNode, sDelayedWarpArg);
+
+                    if ((sDelayedWarpOp == WARP_OP_DEATH || sDelayedWarpOp == WARP_OP_WARP_FLOOR)
+                        && (warpNode->node.destLevel & 0x7F) == gCurrLevelNum) {
+                        // Force full level reload on in-level death so health, enemies, and boxes reset.
+                        sWarpDest.type = WARP_TYPE_CHANGE_LEVEL;
+                    }
 
                     check_if_should_set_warp_checkpoint(&warpNode->node);
                     if (sWarpDest.type != WARP_TYPE_CHANGE_LEVEL) {
@@ -1231,6 +1249,53 @@ s32 init_level(void) {
 /**
  * Initialize the current level if initOrUpdate is 0, or update the level if it is 1.
  */
+struct DevLevelEntry {
+    const char *name;
+    s16 levelNum;
+};
+
+#define STUB_LEVEL(_0, _1, _2, _3, _4, _5, _6, _7, _8)
+#define DEFINE_LEVEL(_0, levelenum, _2, folder, _4, _5, _6, _7, _8, _9, _10) { #folder, levelenum },
+static const struct DevLevelEntry sDevLevelEntries[] = {
+    #include "levels/level_defines.h"
+};
+#undef DEFINE_LEVEL
+#undef STUB_LEVEL
+
+static s8 sSkipNextActSelector = FALSE;
+
+static s32 dev_streq_nocase(const char *a, const char *b) {
+    while (*a != '\0' && *b != '\0') {
+        char ca = (*a >= 'A' && *a <= 'Z') ? (*a + ('a' - 'A')) : *a;
+        char cb = (*b >= 'A' && *b <= 'Z') ? (*b + ('a' - 'A')) : *b;
+        if (ca != cb) {
+            return FALSE;
+        }
+        a++;
+        b++;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
+s32 lvl_init_cli_start_level(UNUSED s16 arg0, UNUSED s32 arg1) {
+    if (gCLIOpts.StartLevel[0] == '\0') {
+        return 0;
+    }
+
+    for (size_t i = 0; i < ARRAY_COUNT(sDevLevelEntries); i++) {
+        if (dev_streq_nocase(gCLIOpts.StartLevel, sDevLevelEntries[i].name)) {
+            gCurrSaveFileNum = 4; // Slot D (120 stars & caps unlocked)
+            gCurrActNum = 1;
+            gCLIOpts.SkipIntro = 1;
+            gCLIOpts.StartLevel[0] = '\0';
+            sSkipNextActSelector = TRUE;
+            return sDevLevelEntries[i].levelNum;
+        }
+    }
+
+    return 0;
+}
+
 s32 lvl_init_or_update(s16 initOrUpdate, UNUSED s32 unused) {
     s32 result = 0;
 
@@ -1305,6 +1370,12 @@ s32 lvl_set_current_level(UNUSED s16 arg0, s32 levelNum) {
         gSavedCourseNum = gCurrCourseNum;
         nop_change_course();
         disable_warp_checkpoint();
+    }
+
+    if (sSkipNextActSelector) {
+        sSkipNextActSelector = FALSE;
+        gCurrActNum = 1;
+        return 0;
     }
 
     if (gCurrCourseNum > COURSE_STAGES_MAX || val4 != 0) {
