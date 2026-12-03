@@ -396,6 +396,65 @@ BAD_RETURN(s32) save_file_copy(s32 srcFileIndex, s32 destFileIndex) {
     save_file_do_save(destFileIndex);
 }
 
+/**
+ * Populate a save file slot with all 120 stars, caps, doors, and cannons unlocked.
+ */
+static void save_file_init_all_stars(s32 fileIndex) {
+    static const u8 cannonCourses[] = {
+        COURSE_BOB, COURSE_WF, COURSE_JRB, COURSE_CCM, COURSE_SSL,
+        COURSE_SL,  COURSE_WDW, COURSE_TTM, COURSE_THI, COURSE_RR,
+    };
+    struct SaveFile *saveFile;
+    u32 i;
+
+    if (fileIndex < 0 || fileIndex >= NUM_SAVE_FILES) {
+        return;
+    }
+
+    saveFile = &gSaveBuffer.files[fileIndex][0];
+    bzero(saveFile, sizeof(*saveFile));
+
+    saveFile->flags = SAVE_FLAG_FILE_EXISTS
+                      | SAVE_FLAG_HAVE_WING_CAP
+                      | SAVE_FLAG_HAVE_METAL_CAP
+                      | SAVE_FLAG_HAVE_VANISH_CAP
+                      | SAVE_FLAG_UNLOCKED_BASEMENT_DOOR
+                      | SAVE_FLAG_UNLOCKED_UPSTAIRS_DOOR
+                      | SAVE_FLAG_DDD_MOVED_BACK
+                      | SAVE_FLAG_MOAT_DRAINED
+                      | SAVE_FLAG_UNLOCKED_PSS_DOOR
+                      | SAVE_FLAG_UNLOCKED_WF_DOOR
+                      | SAVE_FLAG_UNLOCKED_CCM_DOOR
+                      | SAVE_FLAG_UNLOCKED_JRB_DOOR
+                      | SAVE_FLAG_UNLOCKED_BITDW_DOOR
+                      | SAVE_FLAG_UNLOCKED_BITFS_DOOR
+                      | SAVE_FLAG_UNLOCKED_50_STAR_DOOR
+                      | (0x1FU << 24);
+
+    for (i = 0; i < COURSE_STAGES_COUNT; i++) {
+        saveFile->courseStars[i] = 0x7F;
+        saveFile->courseCoinScores[i] = 100;
+    }
+
+    saveFile->courseStars[COURSE_BITDW - 1] = 0x01;
+    saveFile->courseStars[COURSE_BITFS - 1] = 0x01;
+    saveFile->courseStars[COURSE_BITS - 1] = 0x01;
+    saveFile->courseStars[COURSE_PSS - 1] = 0x03;
+    saveFile->courseStars[COURSE_COTMC - 1] = 0x01;
+    saveFile->courseStars[COURSE_TOTWC - 1] = 0x01;
+    saveFile->courseStars[COURSE_VCUTM - 1] = 0x01;
+    saveFile->courseStars[COURSE_WMOTR - 1] = 0x01;
+    saveFile->courseStars[COURSE_SA - 1] = 0x01;
+
+    for (i = 0; i < ARRAY_COUNT(cannonCourses); i++) {
+        saveFile->courseStars[cannonCourses[i]] |= 0x80;
+    }
+
+    touch_high_score_ages(fileIndex);
+    gSaveFileModified = TRUE;
+    save_file_do_save(fileIndex);
+}
+
 void save_file_load_all(void) {
     s32 file;
 
@@ -449,6 +508,9 @@ void save_file_load_all(void) {
         }
     }
 #endif // TEXTSAVES
+    if (!save_file_exists(SAVE_FILE_D)) {
+        save_file_init_all_stars(SAVE_FILE_D);
+    }
     stub_save_file_1();
 }
 
