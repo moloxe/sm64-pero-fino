@@ -16,6 +16,7 @@
 #include "interaction.h"
 #include "level_update.h"
 #include "mario_misc.h"
+#include "ink_system.h"
 #include "memory.h"
 #include "object_helpers.h"
 #include "object_list_processor.h"
@@ -386,6 +387,14 @@ Gfx *geo_mario_tilt_torso(s32 callContext, struct GraphNode *node, UNUSED Mat4 *
     if (callContext == GEO_CONTEXT_RENDER) {
         struct GraphNodeRotation *rotNode = (struct GraphNodeRotation *) node->next;
 
+        if (asGenerated->parameter == 0 && ink_player_is_aiming(gMarioState)) {
+            InkPlayerState *inkP = ink_get_player_state(gMarioState);
+            rotNode->rotation[0] = -0x0800;
+            rotNode->rotation[1] = 0;
+            rotNode->rotation[2] = (s16)(inkP->aimPitch * 0.25f);
+            return NULL;
+        }
+
         if (action != ACT_BUTT_SLIDE && action != ACT_HOLD_BUTT_SLIDE && action != ACT_WALKING
             && action != ACT_RIDING_SHELL_GROUND) {
             vec3s_copy(bodyState->torsoAngle, gVec3sZero);
@@ -409,7 +418,12 @@ Gfx *geo_mario_head_rotation(s32 callContext, struct GraphNode *node, UNUSED Mat
         struct GraphNodeRotation *rotNode = (struct GraphNodeRotation *) node->next;
         struct Camera *camera = gCurGraphNodeCamera->config.camera;
 
-        if (camera->mode == CAMERA_MODE_C_UP) {
+        if (asGenerated->parameter == 0 && ink_player_is_aiming(gMarioState)) {
+            InkPlayerState *inkP = ink_get_player_state(gMarioState);
+            rotNode->rotation[0] = 0x0800;
+            rotNode->rotation[1] = 0;
+            rotNode->rotation[2] = (s16)(inkP->aimPitch * 0.65f);
+        } else if (camera->mode == CAMERA_MODE_C_UP) {
             rotNode->rotation[0] = gPlayerCameraState->headRotation[1];
             rotNode->rotation[2] = gPlayerCameraState->headRotation[0];
         } else if (action & ACT_FLAG_WATER_OR_TEXT) {
@@ -420,6 +434,45 @@ Gfx *geo_mario_head_rotation(s32 callContext, struct GraphNode *node, UNUSED Mat
             vec3s_set(bodyState->headAngle, 0, 0, 0);
             vec3s_set(rotNode->rotation, 0, 0, 0);
         }
+    }
+    return NULL;
+}
+
+extern void geo_set_next_anim_part_rot_override(s16 rx, s16 ry, s16 rz);
+
+Gfx *geo_mario_aim_arm_override(s32 callContext, struct GraphNode *node, UNUSED Mat4 *c) {
+    struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
+
+    if (callContext == GEO_CONTEXT_RENDER && ink_player_is_aiming(gMarioState)) {
+        InkPlayerState *inkP = ink_get_player_state(gMarioState);
+        s16 armPitch = (s16)(inkP->aimPitch * 0.75f);
+        s16 recoilKick = (s16)(inkP->recoilTimer * 0x220);
+
+        switch (asGenerated->parameter) {
+            case 0:
+                // Stabilize right shoulder joint during aiming.
+                geo_set_next_anim_part_rot_override(0, 0, 0);
+                break;
+            case 1:
+                // Extend right upper arm forward and follow vertical aim pitch.
+                geo_set_next_anim_part_rot_override(0, -0x0300, (s16)(0x4000 + armPitch - recoilKick));
+                break;
+            case 2:
+                // Keep forearm aligned forward with slight recoil absorption.
+                geo_set_next_anim_part_rot_override(0, 0x0300, (s16)(-recoilKick / 2));
+                break;
+        }
+    }
+    return NULL;
+}
+
+Gfx *geo_mario_capture_right_hand(s32 callContext, UNUSED struct GraphNode *node, Mat4 *mtx) {
+    if (callContext == GEO_CONTEXT_RENDER && gCurGraphNodeCamera != NULL
+        && gCurGraphNodeCamera->matrixPtr != NULL && gMarioObject != NULL
+        && gCurGraphNodeObject == &gMarioObject->header.gfx) {
+        Vec3f handPos;
+        get_pos_from_transform_mtx(handPos, *mtx, *gCurGraphNodeCamera->matrixPtr);
+        ink_set_right_hand_world_pos(gMarioState, handPos);
     }
     return NULL;
 }

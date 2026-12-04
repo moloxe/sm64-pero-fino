@@ -273,12 +273,16 @@ static void ink_render_blaster(struct MarioState *m, InkPlayerState *p) {
     Gfx *dlHead;
     Gfx *dl;
     Mat4 modelMtx;
-    Vec3f trans;
+    Vec3f trans, handPos, gunDir;
     Vec3s rot;
     const InkTeamPalette *pal = &gInkTeamPalettes[p->teamId % MAX_INK_TEAMS];
     f32 recoilOffset = (p->recoilTimer > 0) ? ((f32) p->recoilTimer * 2.5f) : 0.0f;
+    f32 distToTarget, horiz;
+    s16 yaw, pitch;
 
-    if (p->isSubmerged || m->action == ACT_FIRST_PERSON || (m->action & ACT_FLAG_INTANGIBLE)) {
+    // Hide blaster completely whenever not aiming.
+    if (!p->isAiming || p->isSubmerged || m->action == ACT_FIRST_PERSON
+        || (m->action & ACT_FLAG_INTANGIBLE)) {
         return;
     }
 
@@ -292,45 +296,50 @@ static void ink_render_blaster(struct MarioState *m, InkPlayerState *p) {
     dl = dlHead;
     gSPDisplayList(dl++, VIRTUAL_TO_PHYSICAL(sInkDecalBeginDL));
 
-    // Local space: +Z is barrel forward, +Y is up, +X is right.
-    // 1. Main body (vibrant blaster yellow)
-    ink_append_box_verts(verts, 0, &dl, -7.0f, -6.0f, -12.0f, 7.0f, 8.0f, 20.0f, 248, 208, 24);
-    // 2. Grip (dark charcoal)
-    ink_append_box_verts(verts, 8, &dl, -4.5f, -20.0f, -8.0f, 4.5f, -5.0f, 2.0f, 44, 48, 58);
+    // Local space: (0, 0, 0) sits right inside Mario's closed right hand grip; +Z is barrel forward.
+    // 1. Grip held in right hand (dark charcoal)
+    ink_append_box_verts(verts, 0, &dl, -4.5f, -7.0f, -5.0f, 4.5f, 8.0f, 5.0f, 44, 48, 58);
+    // 2. Main receiver body above hand (vibrant blaster yellow)
+    ink_append_box_verts(verts, 8, &dl, -7.0f, 6.0f, -8.0f, 7.0f, 20.0f, 24.0f, 248, 208, 24);
     // 3. Top ink tank (team color)
-    ink_append_box_verts(verts, 16, &dl, -5.5f, 8.0f, -9.0f, 5.5f, 20.0f, 10.0f,
+    ink_append_box_verts(verts, 16, &dl, -5.5f, 20.0f, -5.0f, 5.5f, 32.0f, 14.0f,
                          pal->main.r, pal->main.g, pal->main.b);
-    // 4. Flared nozzle (orange-red)
-    ink_append_box_verts(verts, 24, &dl, -6.0f, -3.0f, 20.0f, 6.0f, 7.0f, 32.0f, 255, 92, 24);
+    // 4. Flared nozzle pointing along +Z (orange-red)
+    ink_append_box_verts(verts, 24, &dl, -6.0f, 9.0f, 24.0f, 6.0f, 19.0f, 36.0f, 255, 92, 24);
 
     gSPDisplayList(dl++, VIRTUAL_TO_PHYSICAL(sInkSolidEndDL));
     gSPEndDisplayList(dl);
 
-    if (p->aimBlend > 0.1f) {
-        // Held out to the right side of Mario aligned with aimYaw / aimPitch.
-        s16 yaw = p->aimYaw;
-        s16 pitch = p->aimPitch;
-        f32 rightX = -coss(yaw);
-        f32 rightZ = sins(yaw);
-        f32 fwdX = sins(yaw) * coss(pitch);
-        f32 fwdY = -sins(pitch);
-        f32 fwdZ = coss(yaw) * coss(pitch);
-
-        trans[0] = m->pos[0] + rightX * (26.0f * p->aimBlend) + fwdX * (24.0f - recoilOffset);
-        trans[1] = m->pos[1] + 84.0f + fwdY * (24.0f - recoilOffset);
-        trans[2] = m->pos[2] + rightZ * (26.0f * p->aimBlend) + fwdZ * (24.0f - recoilOffset);
-        vec3s_set(rot, pitch, yaw, 0);
+    if (p->hasRightHandPos) {
+        vec3f_copy(handPos, p->rightHandPos);
     } else {
-        // Holstered neatly across Mario's back when walking/jumping.
-        s16 yaw = m->faceAngle[1];
-        f32 backX = -sins(yaw) * 18.0f;
-        f32 backZ = -coss(yaw) * 18.0f;
-
-        trans[0] = m->pos[0] + backX;
-        trans[1] = m->pos[1] + 74.0f;
-        trans[2] = m->pos[2] + backZ;
-        vec3s_set(rot, 0x2800, yaw + 0x1000, 0x1800);
+        f32 rightX = -coss(p->aimYaw);
+        f32 rightZ = sins(p->aimYaw);
+        handPos[0] = m->pos[0] + rightX * 26.0f + sins(p->aimYaw) * 20.0f;
+        handPos[1] = m->pos[1] + 84.0f;
+        handPos[2] = m->pos[2] + rightZ * 26.0f + coss(p->aimYaw) * 20.0f;
     }
+
+    // Orient the blaster directly from Mario's right hand toward the reticle's world target.
+    vec3f_dif(gunDir, p->aimTarget, handPos);
+    distToTarget = vec3f_length(gunDir);
+    if (distToTarget < 100.0f) {
+        yaw = p->aimYaw;
+        pitch = p->aimPitch;
+        gunDir[0] = sins(yaw) * coss(pitch);
+        gunDir[1] = -sins(pitch);
+        gunDir[2] = coss(yaw) * coss(pitch);
+    } else {
+        vec3f_normalize(gunDir);
+        horiz = sqrtf(gunDir[0] * gunDir[0] + gunDir[2] * gunDir[2]);
+        yaw = atan2s(gunDir[2], gunDir[0]);
+        pitch = atan2s(horiz, -gunDir[1]);
+    }
+
+    trans[0] = handPos[0] - gunDir[0] * recoilOffset;
+    trans[1] = handPos[1] - gunDir[1] * recoilOffset;
+    trans[2] = handPos[2] - gunDir[2] * recoilOffset;
+    vec3s_set(rot, pitch, yaw, 0);
 
     mtxf_rotate_zxy_and_translate(modelMtx, trans, rot);
     geo_append_world_display_list((void *) VIRTUAL_TO_PHYSICAL(dlHead), LAYER_OPAQUE, &modelMtx);

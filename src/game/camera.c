@@ -2948,8 +2948,8 @@ static void mouse_cam_update(struct Camera *c) {
             sMouseCamActive = TRUE;
         }
         if (sMouseCamActive) {
-            s16 minPitch = aiming ? -0x2A00 : -0x2000;
-            s16 maxPitch = aiming ?  0x3200 :  0x3800;
+            s16 minPitch = aiming ? -0x3800 : -0x2000;
+            s16 maxPitch = aiming ?  0x3400 :  0x3800;
             sMouseYaw -= mouse_x * MOUSE_CAM_SENS;
             sMousePitch = MOUSE_CLAMP(sMousePitch + mouse_y * MOUSE_CAM_SENS, minPitch, maxPitch);
         }
@@ -3024,9 +3024,18 @@ static void mouse_cam_loop(struct Camera *c) {
         targetDist += (sSelectionFlags & CAM_MODE_MARIO_ACTIVE) ? 1050.f : 400.f;
     }
     if (aimBlend > 0.01f) {
-        targetDist = targetDist + (360.0f - targetDist) * aimBlend;
+        f32 aimTargetDist = 360.0f;
+        if (sMousePitch < 0) {
+            // Pull camera closer when looking upward so Mario stays framed and floor collision doesn't stall pitch.
+            f32 upFrac = (f32)(-sMousePitch) / (f32) 0x3800;
+            if (upFrac > 1.0f) {
+                upFrac = 1.0f;
+            }
+            aimTargetDist = 360.0f - 140.0f * upFrac;
+        }
+        targetDist = targetDist + (aimTargetDist - targetDist) * aimBlend;
     }
-    approach_f32_asymptotic_bool(&sMouseDist, targetDist, aimBlend > 0.01f ? 0.25f : 0.1f);
+    approach_f32_asymptotic_bool(&sMouseDist, targetDist, aimBlend > 0.01f ? 0.28f : 0.1f);
 
     vec3f_set_dist_and_angle(c->focus, c->pos, sMouseDist, sMousePitch, sMouseYaw);
     vec3f_dif(dir, c->pos, c->focus);
@@ -3039,10 +3048,10 @@ static void mouse_cam_loop(struct Camera *c) {
     }
     floorY = find_floor(c->pos[0], c->pos[1] + 20.0f, c->pos[2], &surf);
     {
-        f32 minCamHeight = (aimBlend > 0.1f) ? 35.0f : 100.f;
+        f32 minCamHeight = (aimBlend > 0.1f) ? 24.0f : 100.f;
         if (floorY != -11000.f && c->pos[1] < floorY + minCamHeight) {
             c->pos[1] = floorY + minCamHeight;
-            if (mouse_y < 0) {
+            if (aimBlend <= 0.1f && mouse_y < 0) {
                 f32 d;
                 s16 p, y;
                 vec3f_get_dist_and_angle(c->focus, c->pos, &d, &p, &y);
@@ -3051,6 +3060,22 @@ static void mouse_cam_loop(struct Camera *c) {
                 }
             }
         }
+    }
+
+    // While aiming, point focus strictly along the mouse look ray so looking up to the ceiling never stalls.
+    if (aimBlend > 0.01f) {
+        Vec3f aimDir, aimFocus;
+        aimDir[0] = -coss(sMousePitch) * sins(sMouseYaw);
+        aimDir[1] = -sins(sMousePitch);
+        aimDir[2] = -coss(sMousePitch) * coss(sMouseYaw);
+
+        aimFocus[0] = c->pos[0] + aimDir[0] * 500.0f;
+        aimFocus[1] = c->pos[1] + aimDir[1] * 500.0f;
+        aimFocus[2] = c->pos[2] + aimDir[2] * 500.0f;
+
+        c->focus[0] = c->focus[0] + (aimFocus[0] - c->focus[0]) * aimBlend;
+        c->focus[1] = c->focus[1] + (aimFocus[1] - c->focus[1]) * aimBlend;
+        c->focus[2] = c->focus[2] + (aimFocus[2] - c->focus[2]) * aimBlend;
     }
 
     c->nextYaw = sMouseYaw;

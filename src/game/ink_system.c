@@ -10,10 +10,12 @@
 #include "engine/surface_collision.h"
 #include "game_init.h"
 #include "ink_system.h"
+#include "interaction.h"
 #include "level_update.h"
 #include "mario.h"
 #include "mario_actions_moving.h"
 #include "mario_step.h"
+#include "object_list_processor.h"
 #include "surface_terrains.h"
 #include "pc/controller/controller_mouse.h"
 
@@ -73,13 +75,13 @@ static const InkWeaponDef sInkWeapons[INK_WEAPON_COUNT] = {
         .id                 = INK_WEAPON_BLASTER_MK1,
         .name               = "Ink Blaster Mk.1",
         .fireCooldownFrames = 3,
-        .projectileSpeed    = 96.0f,
-        .gravity            = 2.6f,
-        .spreadAngleRad     = 0.025f,
-        .splatRadius        = 110.0f,
-        .dripRadius         = 72.0f,
-        .dripIntervalFrames = 3,
-        .maxLifetimeFrames  = 45,
+        .projectileSpeed    = 148.0f,
+        .gravity            = 1.45f,
+        .spreadAngleRad     = 0.022f,
+        .splatRadius        = 165.0f,
+        .dripRadius         = 110.0f,
+        .dripIntervalFrames = 2,
+        .maxLifetimeFrames  = 75,
         .inkCostPerShot     = 0.0f,
     },
 };
@@ -253,7 +255,7 @@ static void ink_conform_splat_vertices(InkSplat *splat) {
 
     ink_set_vtx(&splat->verts[0], centerPos, pal->highlight.r, pal->highlight.g, pal->highlight.b);
 
-    vec3f_set(rayDir, -splat->normal[0] * 48.0f, -splat->normal[1] * 48.0f, -splat->normal[2] * 48.0f);
+    vec3f_set(rayDir, -splat->normal[0] * 96.0f, -splat->normal[1] * 96.0f, -splat->normal[2] * 96.0f);
 
     for (i = 0; i < INK_SPLAT_SEGMENTS; i++) {
         f32 baseAngle = ((f32) i / (f32) INK_SPLAT_SEGMENTS) * 6.283185f;
@@ -263,7 +265,7 @@ static void ink_conform_splat_vertices(InkSplat *splat) {
         f32 dirU = cosf(baseAngle);
         f32 dirV = sinf(baseAngle);
         f32 targetR = splat->radius * lobe;
-        f32 loR = 8.0f;
+        f32 loR = 10.0f;
         f32 hiR = targetR;
         Vec3f bestPos;
         s32 step;
@@ -279,9 +281,9 @@ static void ink_conform_splat_vertices(InkSplat *splat) {
             Vec3f probeOrig, hitPos;
             struct Surface *hitSurf = NULL;
 
-            probeOrig[0] = splat->pos[0] + (uAxis[0] * dirU + vAxis[0] * dirV) * testR + splat->normal[0] * 24.0f;
-            probeOrig[1] = splat->pos[1] + (uAxis[1] * dirU + vAxis[1] * dirV) * testR + splat->normal[1] * 24.0f;
-            probeOrig[2] = splat->pos[2] + (uAxis[2] * dirU + vAxis[2] * dirV) * testR + splat->normal[2] * 24.0f;
+            probeOrig[0] = splat->pos[0] + (uAxis[0] * dirU + vAxis[0] * dirV) * testR + splat->normal[0] * 40.0f;
+            probeOrig[1] = splat->pos[1] + (uAxis[1] * dirU + vAxis[1] * dirV) * testR + splat->normal[1] * 40.0f;
+            probeOrig[2] = splat->pos[2] + (uAxis[2] * dirU + vAxis[2] * dirV) * testR + splat->normal[2] * 40.0f;
 
             find_surface_on_ray(probeOrig, rayDir, &hitSurf, hitPos);
             if (hitSurf != NULL) {
@@ -355,7 +357,7 @@ void ink_stamp_splat(Vec3f pos, Vec3f normal, f32 radius, u8 teamId, u8 ownerId)
                 f32 dotN = existing->normal[0] * n[0]
                          + existing->normal[1] * n[1]
                          + existing->normal[2] * n[2];
-                if (existing->active && distSq < 34.0f * 34.0f && dotN > 0.85f) {
+                if (existing->active && distSq < 46.0f * 46.0f && dotN > 0.85f) {
                     overwriteSlot = idx;
                     break;
                 }
@@ -541,8 +543,123 @@ static void ink_spawn_projectile(InkPlayerState *p, Vec3f origin, Vec3f dir) {
 
     vec3f_copy(proj->pos, origin);
     proj->vel[0] = aimDir[0] * weapon->projectileSpeed;
-    proj->vel[1] = aimDir[1] * weapon->projectileSpeed + 6.5f;
+    proj->vel[1] = aimDir[1] * weapon->projectileSpeed + 9.0f;
     proj->vel[2] = aimDir[2] * weapon->projectileSpeed;
+}
+
+static s32 ink_obj_is_hittable_enemy(struct Object *o) {
+    const u32 hittableTypes = INTERACT_BOUNCE_TOP | INTERACT_BOUNCE_TOP2 | INTERACT_KOOPA
+                            | INTERACT_HIT_FROM_BELOW | INTERACT_BULLY | INTERACT_BREAKABLE
+                            | INTERACT_UNKNOWN_08;
+
+    if (o == NULL || o == gMarioObject) {
+        return FALSE;
+    }
+    if (!(o->activeFlags & ACTIVE_FLAG_ACTIVE) || o->oIntangibleTimer != 0) {
+        return FALSE;
+    }
+    if (o->hitboxRadius <= 0.0f || o->hitboxHeight <= 0.0f) {
+        return FALSE;
+    }
+    if (o->oInteractType & hittableTypes) {
+        return TRUE;
+    }
+    if ((o->oInteractType & INTERACT_GRABBABLE) && (o->oInteractionSubtype & INT_SUBTYPE_KICKABLE)) {
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static s32 ink_projectile_check_enemy_hit(InkProjectile *proj, Vec3f startPos, Vec3f endPos) {
+    static const s32 sEnemyLists[] = {
+        OBJ_LIST_GENACTOR,
+        OBJ_LIST_PUSHABLE,
+        OBJ_LIST_DESTRUCTIVE,
+        OBJ_LIST_LEVEL,
+        OBJ_LIST_SURFACE,
+    };
+    Vec3f seg;
+    f32 segLenSq;
+    u32 listIdx;
+
+    if (gObjectLists == NULL) {
+        return FALSE;
+    }
+
+    vec3f_dif(seg, endPos, startPos);
+    segLenSq = seg[0] * seg[0] + seg[1] * seg[1] + seg[2] * seg[2];
+    if (segLenSq < 0.001f) {
+        segLenSq = 0.001f;
+    }
+
+    for (listIdx = 0; listIdx < sizeof(sEnemyLists) / sizeof(sEnemyLists[0]); listIdx++) {
+        struct ObjectNode *listHead = &gObjectLists[sEnemyLists[listIdx]];
+        struct Object *obj = (struct Object *) listHead->next;
+
+        while (obj != (struct Object *) listHead) {
+            if (ink_obj_is_hittable_enemy(obj)) {
+                f32 objMinY = obj->oPosY - obj->hitboxDownOffset - 18.0f;
+                f32 objMaxY = obj->oPosY - obj->hitboxDownOffset + obj->hitboxHeight + 18.0f;
+                f32 objMidY = 0.5f * (objMinY + objMaxY);
+                f32 hitR = obj->hitboxRadius + 24.0f;
+                f32 t = ((obj->oPosX - startPos[0]) * seg[0]
+                       + (objMidY - startPos[1]) * seg[1]
+                       + (obj->oPosZ - startPos[2]) * seg[2]) / segLenSq;
+                f32 closestX, closestY, closestZ, dx, dz;
+
+                if (t < 0.0f) t = 0.0f;
+                if (t > 1.0f) t = 1.0f;
+
+                closestX = startPos[0] + seg[0] * t;
+                closestY = startPos[1] + seg[1] * t;
+                closestZ = startPos[2] + seg[2] * t;
+
+                dx = closestX - obj->oPosX;
+                dz = closestZ - obj->oPosZ;
+
+                if (closestY >= objMinY && closestY <= objMaxY && (dx * dx + dz * dz) <= hitR * hitR) {
+                    Vec3f hitPos, splashNorm;
+                    struct Surface *floorSurf = NULL;
+                    f32 floorY;
+                    s16 shotYaw = atan2s(proj->vel[2], proj->vel[0]);
+
+                    vec3f_set(hitPos, closestX, closestY, closestZ);
+                    vec3f_set(splashNorm, -proj->vel[0], 30.0f, -proj->vel[2]);
+                    vec3f_normalize(splashNorm);
+
+                    if ((obj->oInteractType & INTERACT_GRABBABLE)
+                        && (obj->oInteractionSubtype & INT_SUBTYPE_KICKABLE)) {
+                        // Launch Bob-ombs as if punched/kicked by Mario.
+                        obj->oInteractStatus = INT_STATUS_INTERACTED | INT_STATUS_WAS_ATTACKED
+                                             | INT_STATUS_MARIO_UNK1 | ATTACK_PUNCH;
+                        obj->oMoveAngleYaw = shotYaw;
+                    } else {
+                        obj->oInteractStatus = INT_STATUS_INTERACTED | INT_STATUS_WAS_ATTACKED | ATTACK_PUNCH;
+                        if (obj->oInteractType & INTERACT_BULLY) {
+                            obj->oMoveAngleYaw = shotYaw;
+                            obj->oForwardVel = 3392.0f / obj->hitboxRadius;
+                        }
+                    }
+
+                    play_sound(SOUND_ACTION_HIT, obj->header.gfx.cameraToObject);
+                    ink_spawn_droplets(hitPos, splashNorm, proj->teamId, 6, 18.0f);
+
+                    floorY = find_floor(obj->oPosX, obj->oPosY + 40.0f, obj->oPosZ, &floorSurf);
+                    if (floorSurf != NULL && floorY > -10000.0f && (obj->oPosY - floorY) < 400.0f) {
+                        Vec3f floorPos, floorNorm;
+                        vec3f_set(floorPos, obj->oPosX, floorY, obj->oPosZ);
+                        vec3f_set(floorNorm, floorSurf->normal.x, floorSurf->normal.y, floorSurf->normal.z);
+                        if (ink_surface_is_paintable(floorSurf, floorPos)) {
+                            ink_stamp_splat(floorPos, floorNorm, proj->radius, proj->teamId, proj->ownerId);
+                        }
+                    }
+                    return TRUE;
+                }
+            }
+            obj = (struct Object *) obj->header.next;
+        }
+    }
+    return FALSE;
 }
 
 void ink_system_update(void) {
@@ -590,6 +707,11 @@ void ink_system_update(void) {
         vec3f_sum(nextPos, proj->pos, proj->vel);
         vec3f_dif(segDir, nextPos, proj->pos);
 
+        if (ink_projectile_check_enemy_hit(proj, proj->pos, nextPos)) {
+            proj->active = FALSE;
+            continue;
+        }
+
         find_surface_on_ray(proj->pos, segDir, &hitSurf, hitPos);
         if (hitSurf != NULL) {
             Vec3f n;
@@ -615,7 +737,7 @@ void ink_system_update(void) {
         if (proj->dripInterval > 0 && (proj->age % proj->dripInterval) == 0) {
             struct Surface *floorSurf = NULL;
             f32 floorY = find_floor(proj->pos[0], proj->pos[1], proj->pos[2], &floorSurf);
-            if (floorSurf != NULL && floorY > -10000.0f && (proj->pos[1] - floorY) < 550.0f) {
+            if (floorSurf != NULL && floorY > -10000.0f && (proj->pos[1] - floorY) < 900.0f) {
                 Vec3f dripPos, dripNorm;
                 vec3f_set(dripPos, proj->pos[0], floorY, proj->pos[2]);
                 vec3f_set(dripNorm, floorSurf->normal.x, floorSurf->normal.y, floorSurf->normal.z);
@@ -633,6 +755,12 @@ InkPlayerState *ink_get_player_state(struct MarioState *m) {
         idx = m->unk00;
     }
     return &gInkPlayers[idx];
+}
+
+void ink_set_right_hand_world_pos(struct MarioState *m, Vec3f worldPos) {
+    InkPlayerState *p = ink_get_player_state(m);
+    vec3f_copy(p->rightHandPos, worldPos);
+    p->hasRightHandPos = TRUE;
 }
 
 static s32 ink_can_aim_or_fire(struct MarioState *m) {
@@ -741,27 +869,51 @@ void ink_player_update(struct MarioState *m) {
             m->faceAngle[1] += (s16) (diff * 0.45f);
         }
 
-        ink_compute_muzzle_pos(m, p->aimYaw, p->aimPitch, p->muzzlePos);
+        {
+            Vec3f handOrigin;
+            f32 distToTarget, horiz;
 
-        if (p->isFiring && (lmbJustPressed || p->fireCooldown == 0)) {
-            f32 distToTarget;
-            vec3f_dif(shotDir, p->aimTarget, p->muzzlePos);
+            if (p->hasRightHandPos) {
+                vec3f_copy(handOrigin, p->rightHandPos);
+            } else {
+                ink_compute_muzzle_pos(m, p->aimYaw, p->aimPitch, handOrigin);
+            }
+
+            vec3f_dif(shotDir, p->aimTarget, handOrigin);
             distToTarget = vec3f_length(shotDir);
-            if (distToTarget < 120.0f) {
+            if (distToTarget < 110.0f) {
                 vec3f_copy(shotDir, rayDir);
             } else {
                 vec3f_normalize(shotDir);
             }
 
-            ink_spawn_projectile(p, p->muzzlePos, shotDir);
-            p->fireCooldown = weapon->fireCooldownFrames;
-            p->recoilTimer = 3;
-            play_sound(SOUND_ACTION_THROW, m->marioObj->header.gfx.cameraToObject);
+            horiz = sqrtf(shotDir[0] * shotDir[0] + shotDir[2] * shotDir[2]);
+            p->gunYaw = atan2s(shotDir[2], shotDir[0]);
+            p->gunPitch = atan2s(horiz, -shotDir[1]);
+
+            {
+                // Barrel nozzle sits at local (0, +14, +36) relative to the right-hand grip.
+                f32 upX = sins(p->gunYaw) * sins(p->gunPitch);
+                f32 upY = coss(p->gunPitch);
+                f32 upZ = coss(p->gunYaw) * sins(p->gunPitch);
+                p->muzzlePos[0] = handOrigin[0] + shotDir[0] * 36.0f + upX * 14.0f;
+                p->muzzlePos[1] = handOrigin[1] + shotDir[1] * 36.0f + upY * 14.0f;
+                p->muzzlePos[2] = handOrigin[2] + shotDir[2] * 36.0f + upZ * 14.0f;
+            }
+
+            if (p->isFiring && (lmbJustPressed || p->fireCooldown == 0)) {
+                ink_spawn_projectile(p, p->muzzlePos, shotDir);
+                p->fireCooldown = weapon->fireCooldownFrames;
+                p->recoilTimer = 3;
+                play_sound(SOUND_ACTION_THROW, m->marioObj->header.gfx.cameraToObject);
+            }
         }
     } else {
         p->aimBlend = approach_f32(p->aimBlend, 0.0f, 0.18f, 0.18f);
         p->aimYaw = m->faceAngle[1];
         p->aimPitch = 0;
+        p->gunYaw = m->faceAngle[1];
+        p->gunPitch = 0;
         ink_compute_muzzle_pos(m, m->faceAngle[1], 0, p->muzzlePos);
     }
 

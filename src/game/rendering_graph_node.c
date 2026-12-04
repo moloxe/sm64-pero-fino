@@ -68,6 +68,16 @@ s16 *gCurAnimData;
 
 struct AllocOnlyPool *gDisplayListHeap;
 
+static u8 sNextAnimPartRotOverride = FALSE;
+static Vec3s sNextAnimPartRot;
+
+void geo_set_next_anim_part_rot_override(s16 rx, s16 ry, s16 rz) {
+    sNextAnimPartRotOverride = TRUE;
+    sNextAnimPartRot[0] = rx;
+    sNextAnimPartRot[1] = ry;
+    sNextAnimPartRot[2] = rz;
+}
+
 struct RenderModeContainer {
     u32 modes[8];
 };
@@ -616,6 +626,12 @@ static void geo_process_animated_part(struct GraphNodeAnimatedPart *node) {
         rotation[0] = gCurAnimData[retrieve_animation_index(gCurrAnimFrame, &gCurrAnimAttribute)];
         rotation[1] = gCurAnimData[retrieve_animation_index(gCurrAnimFrame, &gCurrAnimAttribute)];
         rotation[2] = gCurAnimData[retrieve_animation_index(gCurrAnimFrame, &gCurrAnimAttribute)];
+    }
+    if (sNextAnimPartRotOverride) {
+        rotation[0] = sNextAnimPartRot[0];
+        rotation[1] = sNextAnimPartRot[1];
+        rotation[2] = sNextAnimPartRot[2];
+        sNextAnimPartRotOverride = FALSE;
     }
     mtxf_rotate_xyz_and_translate(matrix, translation, rotation);
     mtxf_mul(gMatStack[gMatStackIndex + 1], matrix, gMatStack[gMatStackIndex]);

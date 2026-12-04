@@ -7,9 +7,9 @@
 
 #define MAX_INK_PLAYERS      1
 #define MAX_INK_TEAMS        4
-#define MAX_INK_SPLATS       1024
-#define MAX_INK_PROJECTILES  128
-#define MAX_INK_DROPLETS     64
+#define MAX_INK_SPLATS       1536
+#define MAX_INK_PROJECTILES  160
+#define MAX_INK_DROPLETS     80
 #define INK_SPLAT_SEGMENTS   10
 
 typedef enum {
@@ -100,6 +100,10 @@ typedef struct {
     f32 aimBlend;
     s16 aimYaw;
     s16 aimPitch;
+    s16 gunYaw;
+    s16 gunPitch;
+    u8 hasRightHandPos;
+    Vec3f rightHandPos;
     Vec3f muzzlePos;
     Vec3f aimTarget;
     Vec3f wallNormal;
@@ -117,6 +121,7 @@ void ink_system_reset(void);
 void ink_system_update(void);
 
 InkPlayerState *ink_get_player_state(struct MarioState *m);
+void ink_set_right_hand_world_pos(struct MarioState *m, Vec3f worldPos);
 void ink_player_update_inputs(struct MarioState *m);
 void ink_player_update(struct MarioState *m);
 s32 ink_player_is_aiming(struct MarioState *m);
