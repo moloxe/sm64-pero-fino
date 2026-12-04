@@ -15,6 +15,7 @@
 #include "save_file.h"
 #include "print.h"
 #include "pc/configfile.h"
+#include "ink_system.h"
 
 /* @file hud.c
  * This file implements HUD rendering and power meter animations.
@@ -477,5 +478,7 @@ void render_hud(void) {
         if (hudDisplayFlags & HUD_DISPLAY_FLAG_TIMER && configHUD) {
             render_hud_timer();
         }
+
+        ink_render_hud();
     }
 }

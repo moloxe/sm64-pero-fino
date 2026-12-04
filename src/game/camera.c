@@ -30,6 +30,7 @@
 #include "level_table.h"
 #include "pc/configfile.h"
 #include "pc/controller/controller_mouse.h"
+#include "ink_system.h"
 
 #define CBUTTON_MASK (U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS)
 
@@ -2936,17 +2937,21 @@ static s32 mouse_cam_allowed(struct Camera *c) {
  * or mouse look isn't allowed.
  */
 static void mouse_cam_update(struct Camera *c) {
+    s32 aiming = ink_player_is_aiming(gMarioState);
+
     if (gCameraMovementFlags & CAM_MOVE_PAUSE_SCREEN) {
         return;
     }
     if (mouse_cam_allowed(c)) {
-        if (!sMouseCamActive && (mouse_x != 0 || mouse_y != 0)) {
+        if (!sMouseCamActive && (mouse_x != 0 || mouse_y != 0 || aiming)) {
             vec3f_get_dist_and_angle(gLakituState.focus, gLakituState.pos, &sMouseDist, &sMousePitch, &sMouseYaw);
             sMouseCamActive = TRUE;
         }
         if (sMouseCamActive) {
+            s16 minPitch = aiming ? -0x2A00 : -0x2000;
+            s16 maxPitch = aiming ?  0x3200 :  0x3800;
             sMouseYaw -= mouse_x * MOUSE_CAM_SENS;
-            sMousePitch = MOUSE_CLAMP(sMousePitch + mouse_y * MOUSE_CAM_SENS, -0x2000, 0x3800);
+            sMousePitch = MOUSE_CLAMP(sMousePitch + mouse_y * MOUSE_CAM_SENS, minPitch, maxPitch);
         }
         return;
     }
@@ -2976,16 +2981,37 @@ static void mouse_cam_update(struct Camera *c) {
  */
 static void mouse_cam_loop(struct Camera *c) {
     struct Surface *surf;
-    Vec3f dir, hit;
+    Vec3f dir, hit, marioFocus;
     f32 posHeight, focHeight, floorY, targetDist;
+    f32 aimBlend = ink_player_get_aim_blend(gMarioState);
 
     set_fov_function(CAM_FOV_DEFAULT);
     calc_y_to_curr_floor(&posHeight, 1.f, 200.f, &focHeight, 0.9f, 200.f);
-    c->focus[0] = sMarioCamState->pos[0];
-    c->focus[1] = sMarioCamState->pos[1] + 125.f + focHeight;
-    c->focus[2] = sMarioCamState->pos[2];
+    marioFocus[0] = sMarioCamState->pos[0];
+    marioFocus[1] = sMarioCamState->pos[1] + 125.f + focHeight + 22.0f * aimBlend;
+    marioFocus[2] = sMarioCamState->pos[2];
     if (sSelectionFlags & CAM_MODE_MARIO_ACTIVE) {
-        c->focus[1] -= 25.f;
+        marioFocus[1] -= 25.f;
+    }
+
+    vec3f_copy(c->focus, marioFocus);
+    if (aimBlend > 0.01f) {
+        f32 rightX = coss(sMouseYaw);
+        f32 rightZ = -sins(sMouseYaw);
+        Vec3f shoulderOffset;
+
+        shoulderOffset[0] = rightX * (58.0f * aimBlend);
+        shoulderOffset[1] = 0.0f;
+        shoulderOffset[2] = rightZ * (58.0f * aimBlend);
+
+        find_surface_on_ray(marioFocus, shoulderOffset, &surf, hit);
+        if (surf != NULL) {
+            c->focus[0] = hit[0] + surf->normal.x * 10.0f;
+            c->focus[1] = hit[1] + surf->normal.y * 10.0f;
+            c->focus[2] = hit[2] + surf->normal.z * 10.0f;
+        } else {
+            vec3f_add(c->focus, shoulderOffset);
+        }
     }
 
     targetDist = (sSelectionFlags & CAM_MODE_MARIO_ACTIVE) ? 350.f : 800.f;
@@ -2997,7 +3023,10 @@ static void mouse_cam_loop(struct Camera *c) {
     if (gCameraMovementFlags & CAM_MOVE_ZOOMED_OUT) {
         targetDist += (sSelectionFlags & CAM_MODE_MARIO_ACTIVE) ? 1050.f : 400.f;
     }
-    approach_f32_asymptotic_bool(&sMouseDist, targetDist, 0.1f);
+    if (aimBlend > 0.01f) {
+        targetDist = targetDist + (360.0f - targetDist) * aimBlend;
+    }
+    approach_f32_asymptotic_bool(&sMouseDist, targetDist, aimBlend > 0.01f ? 0.25f : 0.1f);
 
     vec3f_set_dist_and_angle(c->focus, c->pos, sMouseDist, sMousePitch, sMouseYaw);
     vec3f_dif(dir, c->pos, c->focus);
@@ -3009,14 +3038,17 @@ static void mouse_cam_loop(struct Camera *c) {
         vec3f_copy(c->pos, hit);
     }
     floorY = find_floor(c->pos[0], c->pos[1] + 20.0f, c->pos[2], &surf);
-    if (floorY != -11000.f && c->pos[1] < floorY + 100.f) {
-        c->pos[1] = floorY + 100.f;
-        if (mouse_y < 0) {
-            f32 d;
-            s16 p, y;
-            vec3f_get_dist_and_angle(c->focus, c->pos, &d, &p, &y);
-            if (sMousePitch < p) {
-                sMousePitch = p;
+    {
+        f32 minCamHeight = (aimBlend > 0.1f) ? 35.0f : 100.f;
+        if (floorY != -11000.f && c->pos[1] < floorY + minCamHeight) {
+            c->pos[1] = floorY + minCamHeight;
+            if (mouse_y < 0) {
+                f32 d;
+                s16 p, y;
+                vec3f_get_dist_and_angle(c->focus, c->pos, &d, &p, &y);
+                if (sMousePitch < p) {
+                    sMousePitch = p;
+                }
             }
         }
     }
@@ -3030,6 +3062,27 @@ static void mouse_cam_loop(struct Camera *c) {
     gLakituState.posVSpeed = 1.0f;
     gLakituState.focHSpeed = 1.0f;
     gLakituState.focVSpeed = 1.0f;
+}
+
+void camera_get_aim_ray(Vec3f outOrigin, Vec3f outDir, s16 *outYaw, s16 *outPitch) {
+    f32 horiz;
+
+    vec3f_copy(outOrigin, gLakituState.pos);
+    vec3f_dif(outDir, gLakituState.focus, gLakituState.pos);
+    if (vec3f_length(outDir) < 0.01f) {
+        s16 yaw = gMarioState->faceAngle[1];
+        vec3f_set(outDir, sins(yaw), 0.0f, coss(yaw));
+    } else {
+        vec3f_normalize(outDir);
+    }
+
+    horiz = sqrtf(outDir[0] * outDir[0] + outDir[2] * outDir[2]);
+    if (outYaw != NULL) {
+        *outYaw = atan2s(outDir[2], outDir[0]);
+    }
+    if (outPitch != NULL) {
+        *outPitch = atan2s(horiz, -outDir[1]);
+    }
 }
 
 /**

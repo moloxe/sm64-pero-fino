@@ -10,6 +10,7 @@
 #include "rendering_graph_node.h"
 #include "shadow.h"
 #include "sm64.h"
+#include "ink_system.h"
 
 /**
  * This file contains the code that processes the scene graph for rendering.
@@ -195,6 +196,44 @@ static void geo_append_display_list(void *displayList, s16 layer) {
     }
 }
 
+void geo_append_world_display_list(void *displayList, s16 layer, Mat4 *modelMtx) {
+    if (gCurGraphNodeMasterList == NULL) {
+        return;
+    }
+
+    if (modelMtx == NULL) {
+        geo_append_display_list(displayList, layer);
+        return;
+    }
+
+    {
+        Mat4 combined;
+        Mtx *mtx = alloc_display_list(sizeof(*mtx));
+        struct DisplayListNode *listNode =
+            alloc_only_pool_alloc(gDisplayListHeap, sizeof(struct DisplayListNode));
+
+        if (mtx == NULL || listNode == NULL) {
+            return;
+        }
+
+        mtxf_mul(combined, *modelMtx, gMatStack[gMatStackIndex]);
+        mtxf_to_mtx(mtx, combined);
+
+#ifdef F3DEX_GBI_2
+        gSPLookAt(gDisplayListHead++, &lookAt);
+#endif
+        listNode->transform = mtx;
+        listNode->displayList = displayList;
+        listNode->next = 0;
+        if (gCurGraphNodeMasterList->listHeads[layer] == 0) {
+            gCurGraphNodeMasterList->listHeads[layer] = listNode;
+        } else {
+            gCurGraphNodeMasterList->listTails[layer]->next = listNode;
+        }
+        gCurGraphNodeMasterList->listTails[layer] = listNode;
+    }
+}
+
 /**
  * Process the master list node.
  */
@@ -321,6 +360,7 @@ static void geo_process_camera(struct GraphNodeCamera *node) {
         gCurGraphNodeCamera = node;
         node->matrixPtr = &gMatStack[gMatStackIndex];
         geo_process_node_and_siblings(node->fnNode.node.children);
+        ink_render_world();
         gCurGraphNodeCamera = NULL;
     }
     gMatStackIndex--;

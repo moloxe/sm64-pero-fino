@@ -35,6 +35,7 @@
 #include "thread6.h"
 #include "pc/configfile.h"
 #include "pc/cheats.h"
+#include "ink_system.h"
 #ifdef BETTERCAMERA
 #include "bettercamera.h"
 #endif
@@ -1310,6 +1311,8 @@ void update_mario_button_inputs(struct MarioState *m) {
     } else if (m->framesSinceB < 0xff) {
         m->framesSinceB += 1;
     }
+
+    ink_player_update_inputs(m);
 }
 
 /**
@@ -1760,6 +1763,7 @@ s32 execute_mario_action(UNUSED struct Object *o) {
         update_mario_inputs(gMarioState);
         mario_handle_special_floors(gMarioState);
         mario_process_interactions(gMarioState);
+        ink_player_update(gMarioState);
 
         // If Mario is OOB, stop executing actions.
         if (gMarioState->floor == NULL) {
@@ -1807,6 +1811,13 @@ s32 execute_mario_action(UNUSED struct Object *o) {
         update_mario_health(gMarioState);
         update_mario_info_for_cam(gMarioState);
         mario_update_hitbox_and_cap_model(gMarioState);
+
+        if (gMarioState->action == ACT_INK_SWIM_GROUND || gMarioState->action == ACT_INK_SWIM_WALL) {
+            gMarioState->marioObj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        } else if (ink_player_is_aiming(gMarioState)) {
+            InkPlayerState *inkP = ink_get_player_state(gMarioState);
+            gMarioState->marioObj->header.gfx.angle[1] = inkP->aimYaw;
+        }
 
         // Both of the wind handling portions play wind audio only in
         // non-Japanese releases.

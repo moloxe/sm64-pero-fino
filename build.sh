@@ -18,7 +18,7 @@ MAKE_ARGS=(
     "CXX=/usr/bin/clang++"
     "CPP=/usr/bin/clang -E -P -x c -Wno-trigraphs"
     "PLATFORM_CFLAGS=-I$PREFIX/include"
-    "PLATFORM_LDFLAGS=-L$PREFIX/lib"
+    "PLATFORM_LDFLAGS=-L$PREFIX/lib -Wl,-rpath,$PREFIX/lib"
     "PYTHON=/usr/bin/python3"
 )
 

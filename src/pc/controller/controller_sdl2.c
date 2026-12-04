@@ -13,6 +13,7 @@
 #include <ultra64.h>
 
 #include "controller_api.h"
+#include "controller_mouse.h"
 #include "controller_sdl.h"
 #include "../configfile.h"
 #include "../platform.h"
@@ -30,6 +31,7 @@
 
 int mouse_x;
 int mouse_y;
+u32 gMouseButtons;
 
 #ifdef BETTERCAMERA
 extern u8 newcam_mouse;
@@ -155,6 +157,19 @@ static void controller_sdl_read(OSContPad *pad) {
     SDL_SetRelativeMouseMode(sCurrPlayMode != 2 ? SDL_TRUE : SDL_FALSE);
 
     u32 mouse = SDL_GetRelativeMouseState(&mouse_x, &mouse_y);
+
+    gMouseButtons = 0;
+    if (sCurrPlayMode != 2) {
+        if (mouse & SDL_BUTTON(SDL_BUTTON_LEFT)) {
+            gMouseButtons |= MOUSE_BUTTON_LEFT_MASK;
+        }
+        if (mouse & SDL_BUTTON(SDL_BUTTON_MIDDLE)) {
+            gMouseButtons |= MOUSE_BUTTON_MIDDLE_MASK;
+        }
+        if (mouse & SDL_BUTTON(SDL_BUTTON_RIGHT)) {
+            gMouseButtons |= MOUSE_BUTTON_RIGHT_MASK;
+        }
+    }
 
     for (u32 i = 0; i < num_mouse_binds; ++i)
         if (mouse & SDL_BUTTON(mouse_binds[i][0]))

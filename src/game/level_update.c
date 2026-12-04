@@ -34,6 +34,7 @@
 #include "pc/pc_main.h"
 #include "pc/cliopts.h"
 #include "pc/configfile.h"
+#include "ink_system.h"
 
 #define PLAY_MODE_NORMAL 0
 #define PLAY_MODE_PAUSED 2
@@ -999,6 +1000,7 @@ s32 play_mode_normal(void) {
     }
 
     area_update_objects();
+    ink_system_update();
     update_hud_values();
 
     if (gCurrentArea != NULL) {
@@ -1182,6 +1184,7 @@ s32 init_level(void) {
     s32 val4 = 0;
 
     set_play_mode(PLAY_MODE_NORMAL);
+    ink_system_reset();
 
     sDelayedWarpOp = WARP_OP_NONE;
     sTransitionTimer = 0;

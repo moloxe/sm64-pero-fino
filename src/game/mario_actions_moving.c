@@ -14,6 +14,7 @@
 #include "thread6.h"
 #include "pc/configfile.h"
 #include "pc/cheats.h"
+#include "ink_system.h"
 
 struct LandingAction {
     s16 numFrames;
@@ -467,8 +468,9 @@ void update_walking_speed(struct MarioState *m) {
 
     if (Cheats.Responsive == true && Cheats.EnableCheats == true ) {
         m->faceAngle[1] = m->intendedYaw;
-    }
-    else {
+    } else if (ink_player_is_aiming(m)) {
+        m->faceAngle[1] = m->intendedYaw;
+    } else {
          m->faceAngle[1] = m->intendedYaw - approach_s32((s16)(m->intendedYaw - m->faceAngle[1]), 0, 0x800, 0x800);
     }        
     apply_slope_accel(m);
@@ -814,7 +816,7 @@ s32 act_walking(struct MarioState *m) {
         return begin_braking_action(m);
     }
 
-    if (analog_stick_held_back(m) && m->forwardVel >= 16.0f) {
+    if (!ink_player_is_aiming(m) && analog_stick_held_back(m) && m->forwardVel >= 16.0f) {
         return set_mario_action(m, ACT_TURNING_AROUND, 0);
     }
 
@@ -2006,6 +2008,7 @@ s32 mario_execute_moving_action(struct MarioState *m) {
         case ACT_MOVE_PUNCHING:            cancel = act_move_punching(m);            break;
         case ACT_CROUCH_SLIDE:             cancel = act_crouch_slide(m);             break;
         case ACT_SLIDE_KICK_SLIDE:         cancel = act_slide_kick_slide(m);         break;
+        case ACT_INK_SWIM_GROUND:          cancel = act_ink_swim_ground(m);          break;
         case ACT_HARD_BACKWARD_GROUND_KB:  cancel = act_hard_backward_ground_kb(m);  break;
         case ACT_HARD_FORWARD_GROUND_KB:   cancel = act_hard_forward_ground_kb(m);   break;
         case ACT_BACKWARD_GROUND_KB:       cancel = act_backward_ground_kb(m);       break;

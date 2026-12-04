@@ -21,6 +21,7 @@
 #include "engine/geo_layout.h"
 #include "save_file.h"
 #include "level_table.h"
+#include "ink_system.h"
 
 #include "gfx_dimensions.h"
 
@@ -286,6 +287,7 @@ void change_area(s32 index) {
     if (gCurrAreaIndex != index) {
         unload_area();
         load_area(index);
+        ink_system_reset();
 
         gCurrentArea->flags = areaFlags;
         gMarioObject->oActiveParticleFlags = 0;

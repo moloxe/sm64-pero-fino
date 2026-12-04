@@ -758,6 +758,7 @@ void resolve_geometry_collisions(Vec3f pos, UNUSED Vec3f lastGood);
 s32 rotate_camera_around_walls(struct Camera *c, Vec3f cPos, s16 *avoidYaw, s16 yawRange);
 void find_mario_floor_and_ceil(struct PlayerGeometry *pg);
 u8 start_object_cutscene_without_focus(u8 cutscene);
+void camera_get_aim_ray(Vec3f outOrigin, Vec3f outDir, s16 *outYaw, s16 *outPitch);
 s16 cutscene_object_with_dialog(u8 cutscene, struct Object *o, s16 dialogID);
 s16 cutscene_object_without_dialog(u8 cutscene, struct Object *o);
 s16 cutscene_object(u8 cutscene, struct Object *o);

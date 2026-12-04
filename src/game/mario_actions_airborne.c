@@ -17,6 +17,7 @@
 #ifdef BETTERCAMERA
 #include "bettercamera.h"
 #endif
+#include "ink_system.h"
 
 void play_flip_sounds(struct MarioState *m, s16 frame1, s16 frame2, s16 frame3) {
     s32 animFrame = m->marioObj->header.gfx.unk38.animFrame;
@@ -378,10 +379,14 @@ u32 common_air_action_step(struct MarioState *m, u32 landAction, s32 animation, 
         case AIR_STEP_LANDED:
             if (!check_fall_damage_or_get_stuck(m, ACT_HARD_BACKWARD_GROUND_KB)) {
                 set_mario_action(m, landAction, 0);
+                ink_player_try_enter_swim(m);
             }
             break;
 
         case AIR_STEP_HIT_WALL:
+            if (ink_player_try_enter_wall_swim(m, m->wall)) {
+                break;
+            }
             set_mario_animation(m, animation);
 
             if (m->forwardVel > 16.0f) {
@@ -759,6 +764,9 @@ s32 act_dive(struct MarioState *m) {
             break;
 
         case AIR_STEP_HIT_WALL:
+            if (ink_player_try_enter_wall_swim(m, m->wall)) {
+                break;
+            }
             mario_bonk_reflection(m, TRUE);
             m->faceAngle[0] = 0;
 
@@ -2078,6 +2086,9 @@ s32 act_special_triple_jump(struct MarioState *m) {
             break;
 
         case AIR_STEP_HIT_WALL:
+            if (ink_player_try_enter_wall_swim(m, m->wall)) {
+                break;
+            }
             mario_bonk_reflection(m, TRUE);
             break;
     }

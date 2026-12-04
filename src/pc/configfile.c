@@ -79,7 +79,7 @@ struct ButtonProfileBind {
 
 static const struct ButtonProfileBind sButtonProfileBinds[] = {
     //                                          Modern (Default)                         Classic
-    { configKeyA,          { { 0x0039, 0x1000, VK_INVALID }, { 0x0026, 0x1000, 0x1103     } } },
+    { configKeyA,          { { 0x0039, 0x1000, VK_INVALID }, { 0x0026, 0x1000, VK_INVALID } } },
     { configKeyB,          { { 0x1101, 0x1002, VK_INVALID }, { 0x0033, 0x1002, 0x1101     } } },
     { configKeyStart,      { { 0x001C, 0x1006, 0x011C     }, { 0x0039, 0x1006, VK_INVALID } } },
     { configKeyL,          { { 0x0010, 0x1009, 0x1104     }, { 0x002A, 0x1009, 0x1104     } } },
